@@ -12,6 +12,7 @@ class assembler : public arc::assembler
 {
     std::string filename_;
     utils::writer::ptr script_;
+    bool big_endian_ = false;
     assembly::ptr assembly_;
     std::unordered_map<std::uint32_t, std::string> labels_;
     std::unordered_map<std::string, std::uint16_t> stringlist_;
@@ -22,6 +23,7 @@ class assembler : public arc::assembler
     header header_;
 
 public:
+    void set_endian(bool big) { big_endian_ = big; }
     auto output() -> std::vector<std::uint8_t>;
     void assemble(const std::string& file, std::vector<std::uint8_t>& data);
     void assemble(const std::string& file, assembly::ptr& data);

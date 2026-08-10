@@ -26,7 +26,7 @@ namespace xsk::arc::t6
 
     void assembler::assemble(const std::string& file, assembly::ptr& data)
     {
-        script_ = std::make_unique<utils::writer>();
+        script_ = std::make_unique<utils::writer>(big_endian_);
         filename_ = file;
         assembly_ = std::move(data);
         stringlist_.clear();

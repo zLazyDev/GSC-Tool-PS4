@@ -48,6 +48,8 @@ namespace xsk::gsc
     
     enum class engine : u8
     {
+        iw3,
+        iw4,
         iw5,
         iw6,
         iw7,

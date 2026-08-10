@@ -37,7 +37,7 @@ auto disassembler::output_raw() -> std::vector<std::uint8_t>
 void disassembler::disassemble(const std::string& file, std::vector<std::uint8_t>& data)
 {
     filename_ = file;
-    script_ = std::make_unique<utils::reader>(data);
+    script_ = std::make_unique<utils::reader>(data, big_endian_);
     assembly_ = std::make_unique<assembly>();
     exports_.clear();
     imports_.clear();

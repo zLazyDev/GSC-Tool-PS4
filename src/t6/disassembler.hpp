@@ -12,6 +12,7 @@ class disassembler : public arc::disassembler
 {
     std::string filename_;
     utils::reader::ptr script_;
+    bool big_endian_ = false;
     utils::writer::ptr output_;
     assembly::ptr assembly_;
     std::vector<export_ref::ptr> exports_;
@@ -26,6 +27,7 @@ class disassembler : public arc::disassembler
     header header_;
 
 public:
+    void set_endian(bool big) { big_endian_ = big; }
     auto output() -> assembly::ptr;
     auto output_raw() -> std::vector<std::uint8_t>;
     void disassemble(const std::string& file, std::vector<std::uint8_t>& data);

@@ -11,6 +11,15 @@ function dependencies.load()
 end
 
 dependencies.load()
+
+-- Atian's cod-tools SDK (https://github.com/ate47/atian-cod-tools), which
+-- provides the compiler and decompiler for the GSC OBJ family
+-- (T7 / T8 / T9 / T10 / JUP). Point ACTS_SDK at a directory containing
+-- include/acts_api and lib/acts-common.lib.
+--
+-- Use 3.2.x or newer: T7/BO3 support does not exist in earlier releases.
+acts_sdk = os.getenv("ACTS_SDK") or "../acts"
+acts_libs = path.join(acts_sdk, "lib")
 -------------------------------------------------
 workspace "gsc-tool"
     startproject "xsk-tool"
@@ -58,7 +67,11 @@ workspace "gsc-tool"
     filter {}
 
     symbols "On"
-    staticruntime "On"
+    -- Dynamic CRT to match acts' prebuilt antlr4-runtime/lz4/zstd, which are
+    -- built /MD. Mixing CRTs is a hard link error. The trade-off is that the
+    -- binary now needs the VC++ redistributable; rebuild acts' deps with /MT
+    -- if you want a fully static gsc-tool back.
+    staticruntime "Off"
     warnings "Extra"
 
     if os.istarget("linux") or os.istarget("darwin") then
@@ -84,15 +97,16 @@ project "xsk-tool"
 
     dependson "xsk-utils"
     dependson "xsk-gsc"
+    dependson "xsk-iw3"
+    dependson "xsk-iw4_xb"
     dependson "xsk-iw5_pc"
-    dependson "xsk-iw5_ps"
-    dependson "xsk-iw5_xb"
+    dependson "xsk-iw5_leg"
     dependson "xsk-iw6_pc"
-    dependson "xsk-iw6_ps"
-    dependson "xsk-iw6_xb"
+    dependson "xsk-iw6_leg"
+    dependson "xsk-iw6_ps4"
     dependson "xsk-s1_pc"
-    dependson "xsk-s1_ps"
-    dependson "xsk-s1_xb"
+    dependson "xsk-s1_leg"
+    dependson "xsk-s1_ps4"
     dependson "xsk-iw7"
     dependson "xsk-iw8"
     dependson "xsk-iw9"
@@ -101,6 +115,12 @@ project "xsk-tool"
     dependson "xsk-s2"
     dependson "xsk-s4"
     dependson "xsk-t6"
+    dependson "xsk-obj"
+    dependson "xsk-t7"
+    dependson "xsk-t8"
+    dependson "xsk-t9"
+    dependson "xsk-t10"
+    dependson "xsk-jup"
 
     files {
         "./src/tool/**.h",
@@ -111,15 +131,16 @@ project "xsk-tool"
     links {
         "xsk-utils",
         "xsk-gsc",
+        "xsk-iw3",
+        "xsk-iw4_xb",
         "xsk-iw5_pc",
-        "xsk-iw5_ps",
-        "xsk-iw5_xb",
+        "xsk-iw5_leg",
         "xsk-iw6_pc",
-        "xsk-iw6_ps",
-        "xsk-iw6_xb",
+        "xsk-iw6_leg",
+        "xsk-iw6_ps4",
         "xsk-s1_pc",
-        "xsk-s1_ps",
-        "xsk-s1_xb",
+        "xsk-s1_leg",
+        "xsk-s1_ps4",
         "xsk-iw7",
         "xsk-iw8",
         "xsk-iw9",
@@ -128,6 +149,20 @@ project "xsk-tool"
         "xsk-s2",
         "xsk-s4",
         "xsk-t6",
+        "xsk-obj",
+        "xsk-t7",
+        "xsk-t8",
+        "xsk-t9",
+        "xsk-t10",
+        "xsk-jup",
+    }
+
+    -- acts SDK
+    libdirs { acts_libs }
+    links { "acts-common" }
+
+    includedirs {
+        path.join(acts_sdk, "include"),
     }
 
     includedirs {
@@ -137,6 +172,14 @@ project "xsk-tool"
 
     fmt:link()
     zlib:link()
+
+    -- acts-common.lib is an import library; the DLL must sit next to the exe.
+    -- Absolute path: post-build runs with the build dir as cwd, so a path
+    -- relative to premake5.lua would resolve one level short.
+    -- Copied every build so a regenerated build tree cannot silently lose it.
+    postbuildcommands {
+        '{COPYFILE} "' .. path.getabsolute(path.join(acts_sdk, 'bin/acts-common.dll')) .. '" "%{cfg.targetdir}"' 
+    }
 
 project "xsk-utils"
     kind "StaticLib"
@@ -173,6 +216,62 @@ project "xsk-gsc"
 
     fmt:include()
 
+project "xsk-iw3"
+    kind "StaticLib"
+    language "C++"
+
+    files {
+        "./src/iw3/**.hpp",
+        "./src/iw3/**.cpp"
+    }
+
+    includedirs {
+        "./src/iw3",
+        "./src"
+    }
+
+    fmt:include()
+
+project "xsk-iw4_xb"
+    kind "StaticLib"
+    language "C++"
+
+    files {
+        "./src/iw4/iw4_xb.hpp",
+        "./src/iw4/iw4_xb.cpp",
+        "./src/iw4/iw4_xb_code.cpp",
+        "./src/iw4/iw4_xb_func.cpp",
+        "./src/iw4/iw4_xb_meth.cpp",
+        "./src/iw4/iw4_xb_token.cpp"
+    }
+
+    includedirs {
+        "./src/iw4",
+        "./src"
+    }
+
+    fmt:include()
+
+project "xsk-iw5_leg"
+    kind "StaticLib"
+    language "C++"
+
+    files {
+        "./src/iw5/iw5_leg.hpp",
+        "./src/iw5/iw5_leg.cpp",
+        "./src/iw5/iw5_leg_code.cpp",
+        "./src/iw5/iw5_leg_func.cpp",
+        "./src/iw5/iw5_leg_meth.cpp",
+        "./src/iw5/iw5_leg_token.cpp"
+    }
+
+    includedirs {
+        "./src/iw5",
+        "./src"
+    }
+
+    fmt:include()
+
 project "xsk-iw5_pc"
     kind "StaticLib"
     language "C++"
@@ -193,41 +292,21 @@ project "xsk-iw5_pc"
 
     fmt:include()
 
-project "xsk-iw5_ps"
+project "xsk-iw6_leg"
     kind "StaticLib"
     language "C++"
 
     files {
-        "./src/iw5/iw5_ps.hpp",
-        "./src/iw5/iw5_ps.cpp",
-        "./src/iw5/iw5_ps_code.cpp",
-        "./src/iw5/iw5_ps_func.cpp",
-        "./src/iw5/iw5_ps_meth.cpp",
-        "./src/iw5/iw5_ps_token.cpp"
+        "./src/iw6/iw6_leg.hpp",
+        "./src/iw6/iw6_leg.cpp",
+        "./src/iw6/iw6_leg_code.cpp",
+        "./src/iw6/iw6_leg_func.cpp",
+        "./src/iw6/iw6_leg_meth.cpp",
+        "./src/iw6/iw6_leg_token.cpp"
     }
 
     includedirs {
-        "./src/iw5",
-        "./src"
-    }
-
-    fmt:include()
-
-project "xsk-iw5_xb"
-    kind "StaticLib"
-    language "C++"
-
-    files {
-        "./src/iw5/iw5_xb.hpp",
-        "./src/iw5/iw5_xb.cpp",
-        "./src/iw5/iw5_xb_code.cpp",
-        "./src/iw5/iw5_xb_func.cpp",
-        "./src/iw5/iw5_xb_meth.cpp",
-        "./src/iw5/iw5_xb_token.cpp"
-    }
-
-    includedirs {
-        "./src/iw5",
+        "./src/iw6",
         "./src"
     }
 
@@ -253,17 +332,17 @@ project "xsk-iw6_pc"
 
     fmt:include()
 
-project "xsk-iw6_ps"
+project "xsk-iw6_ps4"
     kind "StaticLib"
     language "C++"
 
     files {
-        "./src/iw6/iw6_ps.hpp",
-        "./src/iw6/iw6_ps.cpp",
-        "./src/iw6/iw6_ps_code.cpp",
-        "./src/iw6/iw6_ps_func.cpp",
-        "./src/iw6/iw6_ps_meth.cpp",
-        "./src/iw6/iw6_ps_token.cpp"
+        "./src/iw6/iw6_ps4.hpp",
+        "./src/iw6/iw6_ps4.cpp",
+        "./src/iw6/iw6_ps4_code.cpp",
+        "./src/iw6/iw6_ps4_func.cpp",
+        "./src/iw6/iw6_ps4_meth.cpp",
+        "./src/iw6/iw6_ps4_token.cpp"
     }
 
     includedirs {
@@ -273,21 +352,21 @@ project "xsk-iw6_ps"
 
     fmt:include()
 
-project "xsk-iw6_xb"
+project "xsk-s1_leg"
     kind "StaticLib"
     language "C++"
 
     files {
-        "./src/iw6/iw6_xb.hpp",
-        "./src/iw6/iw6_xb.cpp",
-        "./src/iw6/iw6_xb_code.cpp",
-        "./src/iw6/iw6_xb_func.cpp",
-        "./src/iw6/iw6_xb_meth.cpp",
-        "./src/iw6/iw6_xb_token.cpp"
+        "./src/s1/s1_leg.hpp",
+        "./src/s1/s1_leg.cpp",
+        "./src/s1/s1_leg_code.cpp",
+        "./src/s1/s1_leg_func.cpp",
+        "./src/s1/s1_leg_meth.cpp",
+        "./src/s1/s1_leg_token.cpp"
     }
 
     includedirs {
-        "./src/iw6",
+        "./src/s1",
         "./src"
     }
 
@@ -313,37 +392,17 @@ project "xsk-s1_pc"
 
     fmt:include()
 
-project "xsk-s1_ps"
+project "xsk-s1_ps4"
     kind "StaticLib"
     language "C++"
 
     files {
-        "./src/s1/s1_ps.hpp",
-        "./src/s1/s1_ps.cpp",
-        "./src/s1/s1_ps_code.cpp",
-        "./src/s1/s1_ps_func.cpp",
-        "./src/s1/s1_ps_meth.cpp",
-        "./src/s1/s1_ps_token.cpp"
-    }
-
-    includedirs {
-        "./src/s1",
-        "./src"
-    }
-
-    fmt:include()
-
-project "xsk-s1_xb"
-    kind "StaticLib"
-    language "C++"
-
-    files {
-        "./src/s1/s1_xb.hpp",
-        "./src/s1/s1_xb.cpp",
-        "./src/s1/s1_xb_code.cpp",
-        "./src/s1/s1_xb_func.cpp",
-        "./src/s1/s1_xb_meth.cpp",
-        "./src/s1/s1_xb_token.cpp"
+        "./src/s1/s1_ps4.hpp",
+        "./src/s1/s1_ps4.cpp",
+        "./src/s1/s1_ps4_code.cpp",
+        "./src/s1/s1_ps4_func.cpp",
+        "./src/s1/s1_ps4_meth.cpp",
+        "./src/s1/s1_ps4_token.cpp"
     }
 
     includedirs {
@@ -488,6 +547,123 @@ project "xsk-t6"
     }
 
     fmt:include()
+
+-- Treyarch/IW "GSC OBJ" script family (T8 / T9 / T10 / JUP).
+-- xsk-obj holds the shared opcode set, hashing and binary layouts; each game
+-- project below contributes only its per-VM opcode tables.
+
+project "xsk-obj"
+    kind "StaticLib"
+    language "C++"
+
+    files {
+        "./src/obj/**.h",
+        "./src/obj/**.hpp",
+        "./src/obj/**.cpp"
+    }
+
+    includedirs {
+        "./src/obj",
+        "./src",
+        -- acts SDK headers, for the compiler/decompiler bridge
+        path.join(acts_sdk, "include"),
+    }
+
+    defines { "ANTLR4CPP_STATIC" }
+
+    -- this project includes acts headers, which are not warning-clean under
+    -- gsc-tool's /W4 + fatal-warnings release config
+    warnings "Off"
+    filter "configurations:release"
+        removeflags { "FatalCompileWarnings" }
+    filter {}
+
+    filter "toolset:msc*"
+        buildoptions { "/utf-8", "/bigobj" }
+    filter {}
+
+    fmt:include()
+
+project "xsk-t7"
+    kind "StaticLib"
+    language "C++"
+
+    files {
+        "./src/t7/**.hpp",
+        "./src/t7/**.cpp"
+    }
+
+    includedirs {
+        "./src/t7",
+        "./src"
+    }
+
+    fmt:include()
+
+project "xsk-t8"
+    kind "StaticLib"
+    language "C++"
+
+    files {
+        "./src/t8/**.hpp",
+        "./src/t8/**.cpp"
+    }
+
+    includedirs {
+        "./src/t8",
+        "./src"
+    }
+
+    fmt:include()
+
+project "xsk-t9"
+    kind "StaticLib"
+    language "C++"
+
+    files {
+        "./src/t9/**.hpp",
+        "./src/t9/**.cpp"
+    }
+
+    includedirs {
+        "./src/t9",
+        "./src"
+    }
+
+    fmt:include()
+
+project "xsk-t10"
+    kind "StaticLib"
+    language "C++"
+
+    files {
+        "./src/t10/**.hpp",
+        "./src/t10/**.cpp"
+    }
+
+    includedirs {
+        "./src/t10",
+        "./src"
+    }
+
+    fmt:include()
+
+project "xsk-jup"
+    kind "StaticLib"
+    language "C++"
+
+    files {
+        "./src/jup/**.hpp",
+        "./src/jup/**.cpp"
+    }
+
+    includedirs {
+        "./src/jup",
+        "./src"
+    }
+
+    fmt:include()
+
 
 group "Dependencies"
     fmt:project()

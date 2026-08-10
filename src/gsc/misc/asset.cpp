@@ -65,8 +65,8 @@ auto asset::deserialize(std::vector<std::uint8_t> const& data) -> void
         printf("%s\n", name.data());
         printf("%X\n", bytecodeLen);
         printf("%X\n", compressedLen);
-        printf("%X\n", (compressedLen + bytecodeLen + name.size() + 13));
-        printf("%X\n", data.size());
+        printf("%zX\n", (compressedLen + bytecodeLen + name.size() + 13));
+        printf("%zX\n", data.size());
 
 
         throw std::runtime_error("script file deserialize error");

@@ -214,6 +214,13 @@ namespace xsk::gsc
         OP_iw9_143,
         OP_iw9_144,
         OP_iw9_166,
+        OP_SetGameFieldVariableField,
+        OP_EvalLocalArrayRefCached1,
+        OP_EvalLocalArrayRefCached2,
+        OP_EvalLocalArrayRefCached3,
+        OP_EvalLocalArrayRefCached4,
+        OP_EvalLocalArrayRefCached5,
+        OP_EvalLocalArrayRefCachedAddRef,
         OP_count,
     };
     

@@ -12,7 +12,7 @@ namespace xsk::gsc::iw4_xb
     extern std::array<std::pair<u16, char const*>, meth_count> const meth_list;
     extern std::array<std::pair<u32, char const*>, token_count> const token_list;
     
-    context::context() : gsc::context(props::none, engine::iw5, endian::big, system::xb2, max_string_id)
+    context::context() : gsc::context(props::none, engine::iw4, endian::big, system::xb2, max_string_id)
     {
         code_map_.reserve(code_list.size());
         code_map_rev_.reserve(code_list.size());

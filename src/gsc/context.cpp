@@ -42,6 +42,8 @@ auto context::engine_name() const -> std::string_view
 {
     switch (engine_)
     {
+        case engine::iw3: return "IW3";
+        case engine::iw4: return "IW4";
         case engine::iw5: return "IW5";
         case engine::iw6: return "IW6";
         case engine::iw7: return "IW7";
