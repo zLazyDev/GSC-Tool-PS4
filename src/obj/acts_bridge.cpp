@@ -108,11 +108,24 @@ auto compile(context& ctx, std::string const& file, std::vector<u8> const&) -> s
     // .csc compiles as a client script; .gsc as a server script.
     auto const client = path.extension() == ".csc" || path.extension() == ".cscc";
 
-    // An empty script name is what acts' own CLI passes unless -n is given.
-    // Never put a filesystem path here: the game hashes this to find the
-    // script, so a path yields something that loads but never runs.
+    // T7's handler reports no default checksum, so acts computes one, and what
+    // it computes varies per run. Every BO3 script produced by the C# injector
+    // instead carries this one fixed constant, so match it rather than shipping
+    // a different identity on every build. Other VMs have real defaults and are
+    // left alone.
+    auto cfg = ActsAPIGscCompiler_OptionalConfig{};
+    auto const t7 = ctx.vm() == obj::vm::t7_ps4;
+
+    if (t7)
+        cfg.checksum = 0x4C492053;
+
+    // Empty name, as acts' own CLI passes unless -n is given: acts then fills in
+    // the VM's default, which for T7/BO3 is "scripts/shared/duplicaterender_mgr.gsc",
+    // the script loaders expect to replace. Never put a filesystem path here —
+    // the game hashes this to find the script, so a path yields something that
+    // loads but never runs.
     auto handle = ActsAPIGscCompiler_CreateCompilerContext(
-        to_acts_vm(ctx.vm()), to_acts_platform(ctx.platform()), "", client, nullptr);
+        to_acts_vm(ctx.vm()), to_acts_platform(ctx.platform()), "", client, t7 ? &cfg : nullptr);
 
     if (handle == INVALID_ACTS_HANDLE_VALUE)
         throw last_error("compiler context");

@@ -103,9 +103,34 @@ void compiler::compile_program(const ast::program::ptr& program)
     std::reverse(assembly_->includes.begin(), assembly_->includes.end());
 }
 
+auto compiler::resolve_path(const std::string& path, const location& loc) -> std::string
+{
+    // Anything with a separator is already a real path. A bare name only means
+    // something if an include registered it, by its last component or with
+    // `as`; otherwise it compiles into a call to a file that does not exist.
+    if (path.find_first_of("/\\") != std::string::npos)
+    {
+        return path;
+    }
+
+    const auto it = include_alias_.find(path);
+
+    if (it != include_alias_.end())
+    {
+        return it->second;
+    }
+
+    throw comp_error(loc, "'" + path + "' is not an included file. Write the full path, or add '#using <path> as " + path + ";'");
+}
+
 void compiler::emit_include(const ast::include::ptr& include)
 {
     const auto& path = include->path->value;
+
+    const auto pos = path.find_last_of("/\\");
+    const auto base = pos == std::string::npos ? path : path.substr(pos + 1);
+
+    include_alias_.insert_or_assign(include->alias ? include->alias->value : base, path);
 
     for (const auto& entry : assembly_->includes)
     {
@@ -1222,6 +1247,11 @@ void compiler::emit_expr_call_function(const ast::expr_function::ptr& expr, bool
 {
     if (expr->path->value != "")
     {
+        expr->path->value = resolve_path(expr->path->value, expr->loc());
+    }
+
+    if (expr->path->value != "")
+    {
         bool found = false;
 
         for (const auto& entry : assembly_->includes)
@@ -1317,6 +1347,11 @@ void compiler::emit_expr_method_pointer(const ast::expr_pointer::ptr& expr, cons
 
 void compiler::emit_expr_method_function(const ast::expr_function::ptr& expr, const ast::expr& obj, bool is_stmt)
 {
+    if (expr->path->value != "")
+    {
+        expr->path->value = resolve_path(expr->path->value, expr->loc());
+    }
+
     if (expr->path->value != "")
     {
         bool found = false;
@@ -1514,6 +1549,11 @@ void compiler::emit_expr_getnextarraykey(const ast::expr_getnextarraykey::ptr& e
 
 void compiler::emit_expr_reference(const ast::expr_reference::ptr& expr)
 {
+    if (expr->path->value != "")
+    {
+        expr->path->value = resolve_path(expr->path->value, expr->loc());
+    }
+
     if (expr->path->value != "")
     {
         bool found = false;

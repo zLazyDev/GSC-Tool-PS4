@@ -12,6 +12,7 @@ build:
 test: false
 artifacts:
 - path: build/bin/x64/release/gsc-tool.exe
+- path: build/bin/x64/release/acts-common.dll
 deploy:
 - provider: GitHub
   auth_token:

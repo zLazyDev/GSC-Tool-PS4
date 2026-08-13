@@ -47,6 +47,8 @@ namespace xsk::gsc
 { 
     auto GSClex(context const* ctx_, preprocessor& ppr) -> parser::symbol_type;
     auto parse_switch(stmt_switch& stm) -> void;
+    auto check_decl_modifier(location const& loc, std::string const& name) -> void;
+    auto check_include_as(location const& loc, std::string const& name) -> void;
 }
 }
 
@@ -302,6 +304,13 @@ inline
 include
     : INCLUDE expr_path SEMICOLON
         { $$ = make_include(@$, std::move($2)); }
+    // `#using path as name;` - name becomes a short form for that file. `as` is
+    // matched as an identifier so it stays usable as a name elsewhere.
+    | INCLUDE expr_path expr_identifier expr_identifier SEMICOLON
+        {
+            check_include_as(@3, $3->value);
+            $$ = std::make_unique<include>(@$, std::move($2), std::move($4));
+        }
     ;
 
 declaration
@@ -328,6 +337,22 @@ decl_constant
 decl_function
     : expr_identifier LPAREN expr_parameters RPAREN stmt_comp
         { ppr.ban_header(@$); $$ = make_decl_function(@$, std::move($1), std::move($3), std::move($5)); }
+    // `function name()`, `private name()`, `autoexec name()` and pairs of those.
+    // The old formats carry no export flags, so the modifiers are checked and
+    // dropped. Matching them as identifiers keeps the words usable as names.
+    | expr_identifier expr_identifier LPAREN expr_parameters RPAREN stmt_comp
+        {
+            ppr.ban_header(@$);
+            check_decl_modifier(@1, $1->value);
+            $$ = make_decl_function(@$, std::move($2), std::move($4), std::move($6));
+        }
+    | expr_identifier expr_identifier expr_identifier LPAREN expr_parameters RPAREN stmt_comp
+        {
+            ppr.ban_header(@$);
+            check_decl_modifier(@1, $1->value);
+            check_decl_modifier(@2, $2->value);
+            $$ = make_decl_function(@$, std::move($3), std::move($5), std::move($7));
+        }
     ;
 
 stmt
@@ -801,6 +826,14 @@ expr_reference
         { $$ = make_expr_reference(@$, make_expr_path(@$), std::move($2)); }
     | expr_path DOUBLECOLON expr_identifier
         { $$ = make_expr_reference(@$, std::move($1), std::move($3)); }
+    // &func is the newer spelling of the same thing. Accepted here too so one
+    // source file can target both the legacy games and T7+. Binary & is
+    // unaffected: it only appears where an operand has already been parsed,
+    // and &"str" lexes as a single ISTRING token.
+    | BITWISE_AND expr_identifier
+        { $$ = make_expr_reference(@$, make_expr_path(@$), std::move($2)); }
+    | BITWISE_AND expr_path DOUBLECOLON expr_identifier
+        { $$ = make_expr_reference(@$, std::move($2), std::move($4)); }
     ;
 
 expr_tuple
@@ -1186,6 +1219,24 @@ std::unordered_map<token::kind, parser::token::token_kind_type> const tok_to_par
     { token::EOS, parser::token::GSCEOF },
     { token::HASH, parser::token::HASH }
 }};
+
+// Declaration modifiers the newer titles use. Accepted here so shared source
+// compiles for the old games too, where they carry no meaning.
+void check_include_as(location const& loc, std::string const& name)
+{
+    if (name != "as")
+    {
+        throw comp_error(loc, "expected 'as' or ';' after the included path, got '" + name + "'");
+    }
+}
+
+void check_decl_modifier(location const& loc, std::string const& name)
+{
+    if (name != "function" && name != "private" && name != "autoexec")
+    {
+        throw comp_error(loc, "unexpected '" + name + "' before function name");
+    }
+}
 
 std::unordered_map<std::string_view, parser::token::token_kind_type> const keyword_map
 {{

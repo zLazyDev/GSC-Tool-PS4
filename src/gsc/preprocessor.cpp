@@ -35,6 +35,9 @@ preprocessor::preprocessor(context* ctx, std::string const& name, char const* da
     directives_.insert({ "error", directive::ERROR });
     directives_.insert({ "line", directive::LINE });
     directives_.insert({ "include", directive::INCLUDE });
+    // the newer titles spell it #using; same meaning, so one source file
+    // can target both
+    directives_.insert({ "using", directive::INCLUDE });
     directives_.insert({ "inline", directive::INLINE });
     directives_.insert({ "using_animtree", directive::USINGTREE });
 }

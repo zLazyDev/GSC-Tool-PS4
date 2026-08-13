@@ -42,7 +42,7 @@ auto compiler::emit_program(program const& prog) -> void
     {
         auto const& path = inc->path->value;
 
-        if (!ctx_->load_include(path))
+        if (!ctx_->load_include(path, inc->alias ? inc->alias->value : std::string{}))
         {
             throw error(fmt::format("duplicated include file {}", path));
         }
@@ -2912,11 +2912,32 @@ auto compiler::variable_access(expr_identifier const& exp, scope& scp) -> u8
     throw comp_error(exp.loc(), fmt::format("local variable '{}' not found", exp.value));
 }
 
+auto compiler::resolve_path(std::string const& path, location const& loc) -> std::string
+{
+    // Anything with a separator is already a real path. A bare name only means
+    // something if an include registered it, by its last component or with
+    // `as`; otherwise it compiles into a call to a file that does not exist,
+    // which fails silently in game.
+    if (path.find_first_of("/\\") != std::string::npos)
+    {
+        return path;
+    }
+
+    if (auto const* full = ctx_->resolve_include_alias(path))
+    {
+        return *full;
+    }
+
+    throw comp_error(loc, fmt::format(
+        "'{}' is not an included file. Write the full path, or add "
+        "'#using <path> as {};'", path, path));
+}
+
 auto compiler::resolve_function_type(expr_function const& exp, std::string& path) -> call::type
 {
     if (!exp.path->value.empty())
     {
-        path = exp.path->value;
+        path = resolve_path(exp.path->value, exp.loc());
         return call::type::far;
     }
 
@@ -2934,14 +2955,32 @@ auto compiler::resolve_function_type(expr_function const& exp, std::string& path
     if (ctx_->is_includecall(name, path))
         return call::type::far;
 
-    throw comp_error(exp.loc(), "couldn't determine function call type");
+    auto const& blind = ctx_->blind_includes();
+
+    if (blind.size() > 1)
+    {
+        auto list = std::string{};
+
+        for (auto const& inc : blind)
+        {
+            list += (list.empty() ? "" : ", ") + inc;
+        }
+
+        throw comp_error(exp.loc(), fmt::format(
+            "'{}' is not local or a builtin, and could come from any of {} - "
+            "qualify the call as path::{} or put one of those files on disk",
+            name, list, name));
+    }
+
+    throw comp_error(exp.loc(), fmt::format(
+        "'{}' is not local, a builtin, or exported by an include", name));
 }
 
 auto compiler::resolve_reference_type(expr_reference const& exp, std::string& path, bool& method) -> call::type
 {
     if (!exp.path->value.empty())
     {
-        path = exp.path->value;
+        path = resolve_path(exp.path->value, exp.loc());
         return call::type::far;
     }
 

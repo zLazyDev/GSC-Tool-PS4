@@ -550,6 +550,11 @@ auto expr_true::print() const -> std::string
     return "true";
 }
 
+include::include(const location& loc, expr_path::ptr path, expr_identifier::ptr alias)
+    : node(kind::include, loc), path(std::move(path)), alias(std::move(alias))
+{
+}
+
 auto expr_false::print() const -> std::string
 {
     return "false";

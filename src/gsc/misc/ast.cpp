@@ -566,6 +566,11 @@ include::include(location const& loc, expr_path::ptr path) : node{ type::include
 {
 }
 
+include::include(location const& loc, expr_path::ptr path, expr_identifier::ptr alias)
+    : node{ type::include, loc }, path{ std::move(path) }, alias{ std::move(alias) }
+{
+}
+
 program::program() : node{ type::program }
 {
 }

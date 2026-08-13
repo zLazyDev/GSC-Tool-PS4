@@ -12,14 +12,29 @@ end
 
 dependencies.load()
 
--- Atian's cod-tools SDK (https://github.com/ate47/atian-cod-tools), which
--- provides the compiler and decompiler for the GSC OBJ family
--- (T7 / T8 / T9 / T10 / JUP). Point ACTS_SDK at a directory containing
--- include/acts_api and lib/acts-common.lib.
+-- Atian's cod-tools (https://github.com/ate47/atian-cod-tools) provides the
+-- compiler and decompiler for the GSC OBJ family (T7 / T8 / T9 / T10 / JUP).
 --
--- Use 3.2.x or newer: T7/BO3 support does not exist in earlier releases.
-acts_sdk = os.getenv("ACTS_SDK") or "../acts"
-acts_libs = path.join(acts_sdk, "lib")
+-- The source lives in deps/acts and is built by tools/windows/build-acts.bat,
+-- which prebuild-windows.bat runs before generating this workspace. It carries
+-- local fixes to T7/BO3 codegen, so an upstream SDK is not a drop-in
+-- replacement -- see deps/acts/PATCHES.md.
+--
+-- Set ACTS_SDK to fall back to a prebuilt SDK laid out as
+-- include/acts_api + lib/acts-common.lib + bin/acts-common.dll.
+acts_sdk = os.getenv("ACTS_SDK")
+acts_libs = nil
+acts_dll = nil
+
+if acts_sdk then
+    acts_libs = path.join(acts_sdk, "lib")
+    acts_dll = path.join(acts_sdk, "bin/acts-common.dll")
+else
+    -- in-tree build: cmake puts the import lib and the dll side by side
+    acts_sdk = "./deps/acts"
+    acts_libs = "./deps/acts/build/bin/Release"
+    acts_dll = "./deps/acts/build/bin/Release/acts-common.dll"
+end
 -------------------------------------------------
 workspace "gsc-tool"
     startproject "xsk-tool"
@@ -30,27 +45,10 @@ workspace "gsc-tool"
 
     configurations { "debug", "release" }
 
-    if os.istarget("darwin") then
-        platforms { "x64", "arm64" }
-    else
-        platforms { "x86", "x64" }
-    end
-
-    filter "platforms:x86"
-        architecture "x86"
-    filter {}
-
-    filter "platforms:x64"
-        architecture "x86_64"
-    filter {}
-
-    filter "platforms:arm64"
-        architecture "ARM64"
-    filter {}
-
-    filter { "language:C++", "toolset:not msc*" }
-	    buildoptions "-std=c++20"
-    filter {}
+    -- Windows x64 only: the acts SDK ships a 64-bit Windows import library
+    -- and DLL, so no other target can link.
+    platforms { "x64" }
+    architecture "x86_64"
 
     filter "toolset:msc*"
         buildoptions "/bigobj"
@@ -62,10 +60,6 @@ workspace "gsc-tool"
 	    systemversion "latest"
     filter {}
 
-    filter { "system:macosx" }
-	    systemversion "12.0"
-    filter {}
-
     symbols "On"
     -- Dynamic CRT to match acts' prebuilt antlr4-runtime/lz4/zstd, which are
     -- built /MD. Mixing CRTs is a hard link error. The trade-off is that the
@@ -73,11 +67,6 @@ workspace "gsc-tool"
     -- if you want a fully static gsc-tool back.
     staticruntime "Off"
     warnings "Extra"
-
-    if os.istarget("linux") or os.istarget("darwin") then
-        buildoptions "-pthread"
-        linkoptions "-pthread"
-    end
 
     filter "configurations:release"
         optimize "Full"
@@ -178,7 +167,7 @@ project "xsk-tool"
     -- relative to premake5.lua would resolve one level short.
     -- Copied every build so a regenerated build tree cannot silently lose it.
     postbuildcommands {
-        '{COPYFILE} "' .. path.getabsolute(path.join(acts_sdk, 'bin/acts-common.dll')) .. '" "%{cfg.targetdir}"' 
+        '{COPYFILE} "' .. path.getabsolute(acts_dll) .. '" "%{cfg.targetdir}"' 
     }
 
 project "xsk-utils"

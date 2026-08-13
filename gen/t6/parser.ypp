@@ -41,6 +41,8 @@ namespace xsk::arc::t6 { class lexer; }
 #include "lexer.hpp"
 using namespace xsk::arc;
 xsk::arc::t6::parser::symbol_type T6lex(xsk::arc::t6::lexer& lexer);
+static void check_decl_modifier(const xsk::arc::location& loc, const std::string& name);
+static void check_include_as(const xsk::arc::location& loc, const std::string& name);
 }
 
 %token SH_DEFINE        "#define"
@@ -318,6 +320,13 @@ inline
 include
     : INCLUDE expr_path SEMICOLON
         { $$ = std::make_unique<ast::include>(@$, std::move($2)); }
+    // `#using path as name;` - `as` is matched as an identifier so it stays
+    // usable as a name elsewhere.
+    | INCLUDE expr_path expr_identifier expr_identifier SEMICOLON
+        {
+            check_include_as(@3, $3->value);
+            $$ = std::make_unique<ast::include>(@$, std::move($2), std::move($4));
+        }
     ;
 
 declaration
@@ -341,6 +350,38 @@ decl_thread
         { lexer.ban_header(@$); $$ = std::make_unique<ast::decl_thread>(@$, std::move($2), std::move($4), std::move($6), export_flags::export_codecall); }
     | PRIVATE expr_identifier LPAREN expr_parameters RPAREN stmt_block
         { lexer.ban_header(@$); $$ = std::make_unique<ast::decl_thread>(@$, std::move($2), std::move($4), std::move($6), export_flags::export_private2); }
+    | expr_identifier expr_identifier LPAREN expr_parameters RPAREN stmt_block
+        {
+            lexer.ban_header(@$);
+            check_decl_modifier(@1, $1->value);
+            $$ = std::make_unique<ast::decl_thread>(@$, std::move($2), std::move($4), std::move($6), export_flags::export_none);
+        }
+    | AUTOEXEC expr_identifier expr_identifier LPAREN expr_parameters RPAREN stmt_block
+        {
+            lexer.ban_header(@$);
+            check_decl_modifier(@2, $2->value);
+            $$ = std::make_unique<ast::decl_thread>(@$, std::move($3), std::move($5), std::move($7), export_flags::export_autoexec);
+        }
+    | PRIVATE expr_identifier expr_identifier LPAREN expr_parameters RPAREN stmt_block
+        {
+            lexer.ban_header(@$);
+            check_decl_modifier(@2, $2->value);
+            $$ = std::make_unique<ast::decl_thread>(@$, std::move($3), std::move($5), std::move($7), export_flags::export_private2);
+        }
+    | PRIVATE AUTOEXEC expr_identifier LPAREN expr_parameters RPAREN stmt_block
+        { lexer.ban_header(@$); $$ = std::make_unique<ast::decl_thread>(@$, std::move($3), std::move($5), std::move($7), export_flags::export_autoexec); }
+    | expr_identifier PRIVATE expr_identifier LPAREN expr_parameters RPAREN stmt_block
+        {
+            lexer.ban_header(@$);
+            check_decl_modifier(@1, $1->value);
+            $$ = std::make_unique<ast::decl_thread>(@$, std::move($3), std::move($5), std::move($7), export_flags::export_private2);
+        }
+    | expr_identifier AUTOEXEC expr_identifier LPAREN expr_parameters RPAREN stmt_block
+        {
+            lexer.ban_header(@$);
+            check_decl_modifier(@1, $1->value);
+            $$ = std::make_unique<ast::decl_thread>(@$, std::move($3), std::move($5), std::move($7), export_flags::export_autoexec);
+        }
     ;
 
 stmt
@@ -866,6 +907,14 @@ expr_reference
         { $$ = std::make_unique<ast::expr_reference>(@$, std::make_unique<ast::expr_path>(@$), std::move($2)); }
     | expr_path DOUBLECOLON expr_identifier
         { $$ = std::make_unique<ast::expr_reference>(@$, std::move($1), std::move($3)); }
+    // &func is the newer spelling of the same thing. Accepted here too so one
+    // source file can target both the legacy games and T7+. Binary & is
+    // unaffected: it only appears where an operand has already been parsed,
+    // and &"str" lexes as a single ISTRING token.
+    | BITWISE_AND expr_identifier
+        { $$ = std::make_unique<ast::expr_reference>(@$, std::make_unique<ast::expr_path>(@$), std::move($2)); }
+    | BITWISE_AND expr_path DOUBLECOLON expr_identifier
+        { $$ = std::make_unique<ast::expr_reference>(@$, std::move($2), std::move($4)); }
     ;
 
 expr_array
@@ -1020,6 +1069,24 @@ expr_true
     ;
 
 %%
+
+// `function` before a declaration name is the newer titles' spelling. It carries
+// no meaning for T6, but is accepted so one source file works everywhere.
+static void check_include_as(const xsk::arc::location& loc, const std::string& name)
+{
+    if (name != "as")
+    {
+        throw xsk::arc::comp_error(loc, "expected 'as' or ';' after the included path, got '" + name + "'");
+    }
+}
+
+static void check_decl_modifier(const xsk::arc::location& loc, const std::string& name)
+{
+    if (name != "function")
+    {
+        throw xsk::arc::comp_error(loc, "unexpected '" + name + "' before function name");
+    }
+}
 
 void xsk::arc::t6::parser::error(const xsk::arc::location& loc, const std::string& msg)
 {

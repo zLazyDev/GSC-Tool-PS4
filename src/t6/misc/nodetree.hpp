@@ -1809,9 +1809,13 @@ struct include : public node
     using ptr = std::unique_ptr<include>;
 
     expr_path::ptr path;
+    // short name this file may be called through, from `#using path as name`.
+    // Null when not given, in which case the path's last component is used.
+    expr_identifier::ptr alias;
 
     include(expr_path::ptr path);
     include(const location& loc, expr_path::ptr path);
+    include(const location& loc, expr_path::ptr path, expr_identifier::ptr alias);
     auto print() const -> std::string override;
 };
 

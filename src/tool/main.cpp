@@ -615,6 +615,25 @@ namespace xsk
 
         auto fs_callback(std::string const& name) -> std::pair<buffer, std::vector<u8>>
         {
+            // An include names a script the way the game does, without an
+            // extension: `#include maps\mp\_utility;`. Prefer the source next
+            // to it on disk, so including a file you have the source for works
+            // without spelling out the extension, which the grammar rejects
+            // anyway. Falls back to the literal path, which is how a compiled
+            // script is picked up.
+            if (!name.ends_with(".gsc") && !name.ends_with(".gsh") && !name.ends_with(".gscbin"))
+            {
+                for (auto const* ext : { ".gsc", ".gsh" })
+                {
+                    auto const path = fs::path{ name + ext };
+
+                    if (fs::is_regular_file(path))
+                    {
+                        return { {}, utils::file::read(path) };
+                    }
+                }
+            }
+
             auto data = utils::file::read(fs::path{ name });
 
             if (name.ends_with(".gscbin") || (!name.ends_with(".gsh") && !name.ends_with(".gsc")))
@@ -1078,7 +1097,10 @@ namespace xsk
             { game::t9,       { family::t9,  platform::pc,          xsk::obj::vm::t9_38 } },
             { game::t9ps4,    { family::t9,  platform::playstation, xsk::obj::vm::t9_38 } },
             { game::t10,      { family::t10, platform::pc_alpha,    xsk::obj::vm::t10_06 } },
-            { game::jup,      { family::jup, platform::pc,          xsk::obj::vm::jup_8b } },
+            // 0x...478a, not the newer 0x...478b: 8a is the revision the
+            // shipped game accepts. Decompiling still reads whichever revision
+            // the script's own magic names.
+            { game::jup,      { family::jup, platform::pc,          xsk::obj::vm::jup_8a } },
         };
 
         std::map<mode, std::function<void(game game, fs::path const& file, fs::path rel)>> funcs;

@@ -28,6 +28,7 @@ const std::unordered_map<std::string_view, parser::token::token_kind_type> keywo
     { "#endif", parser::token::SH_ENDIF },
     { "#inline", parser::token::INLINE },
     { "#include", parser::token::INCLUDE },
+    { "#using", parser::token::INCLUDE },
     { "#using_animtree", parser::token::USINGTREE },
     { "#animtree", parser::token::ANIMTREE },
     { "autoexec", parser::token::AUTOEXEC },

@@ -21,6 +21,8 @@ class compiler : public arc::compiler
     std::vector<std::string> local_stack_;
     std::vector<std::string> local_functions_;
     std::vector<include_t> includes_;
+    // short name -> included path, from the path's last component or `as`
+    std::unordered_map<std::string, std::string> include_alias_;
     std::vector<std::string> animtrees_;
     std::unordered_map<std::string, ast::expr> constants_;
     std::vector<block> blocks_;
@@ -41,6 +43,7 @@ private:
     auto parse_file(const std::string& file) -> ast::program::ptr;
     void compile_program(const ast::program::ptr& program);
     void emit_include(const ast::include::ptr& include);
+    auto resolve_path(const std::string& path, const location& loc) -> std::string;
     void emit_declaration(const ast::decl& decl);
     void emit_decl_usingtree(const ast::decl_usingtree::ptr& animtree);
     void emit_decl_thread(const ast::decl_thread::ptr& thread);

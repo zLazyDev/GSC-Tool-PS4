@@ -105,11 +105,14 @@ public:
 
     auto load_header(std::string const& name) -> std::tuple<std::string const*, char const*, usize>;
 
-    auto load_include(std::string const& name) -> bool;
+    auto load_include(std::string const& name, std::string const& alias = {}) -> bool;
 
     auto init_includes() -> void;
 
     auto is_includecall(std::string const& name, std::string& path) -> bool;
+    auto blind_includes() const -> std::vector<std::string> const&;
+    // short name -> included path, from the path's last component or `as`
+    auto resolve_include_alias(std::string const& name) const -> std::string const*;
 
 protected:
     gsc::props props_;
@@ -142,6 +145,11 @@ protected:
     std::unordered_map<std::string, std::vector<u8>> header_files_;
     std::unordered_set<std::string_view> includes_;
     std::unordered_map<std::string, std::vector<std::string>> include_cache_;
+    // includes whose file was not on disk, in declaration order. Their exports
+    // are unknown, so an unqualified call can only be attributed to one of them
+    // when there is exactly one.
+    std::vector<std::string> blind_includes_;
+    std::unordered_map<std::string, std::string> include_alias_;
     std::unordered_set<std::string> new_func_map_;
     std::unordered_set<std::string> new_meth_map_;
 };

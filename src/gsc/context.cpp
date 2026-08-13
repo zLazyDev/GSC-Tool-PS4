@@ -699,16 +699,24 @@ auto context::load_header(std::string const& name) -> std::tuple<std::string con
     throw error(fmt::format("couldn't open gsh file '{}'", name));
 }
 
-auto context::load_include(std::string const& name) -> bool
+auto context::load_include(std::string const& name, std::string const& alias) -> bool
 {
     try
-    { 
+    {
         if (includes_.contains(name))
         {
             return false;
         }
 
         includes_.insert(name);
+
+        // A short name for this file: the one given with `as`, otherwise the
+        // path's last component. Legacy far calls name a file, so this is the
+        // only thing that can make `name::func()` mean anything.
+        auto const pos = name.find_last_of("/\\");
+        auto const base = pos == std::string::npos ? name : name.substr(pos + 1);
+
+        include_alias_.insert_or_assign(alias.empty() ? base : alias, name);
 
         if (include_cache_.contains(name))
             return true;
@@ -752,15 +760,33 @@ auto context::load_include(std::string const& name) -> bool
 
         return true;
     }
-    catch (std::exception const& e)
+    catch (std::exception const&)
     {
-        throw error(fmt::format("parsing include file '{}': {}", name, e.what()));
+        // The file is only needed to learn which functions it exports. Without
+        // it an unqualified call can still be attributed, provided this is the
+        // only include we could not read - see is_includecall.
+        if (std::find(blind_includes_.begin(), blind_includes_.end(), name) == blind_includes_.end())
+        {
+            blind_includes_.push_back(name);
+        }
+
+        include_cache_.insert({ name, std::vector<std::string>{} });
+        return true;
     }
 }
 
 auto context::init_includes() -> void
 {
     includes_.clear();
+    include_alias_.clear();
+    blind_includes_.clear();
+}
+
+auto context::resolve_include_alias(std::string const& name) const -> std::string const*
+{
+    auto const it = include_alias_.find(name);
+
+    return it == include_alias_.end() ? nullptr : &it->second;
 }
 
 auto context::is_includecall(std::string const& name, std::string& path) -> bool
@@ -777,7 +803,22 @@ auto context::is_includecall(std::string const& name, std::string& path) -> bool
         }
     }
 
+    // Nothing we could read exports it. A far call has to name a file, so this
+    // is only answerable when exactly one include went unread: then that is the
+    // only file the name can have come from. With several, guessing would bake
+    // the wrong path into the call, so let the caller report it.
+    if (blind_includes_.size() == 1)
+    {
+        path = blind_includes_.front();
+        return true;
+    }
+
     return false;
+}
+
+auto context::blind_includes() const -> std::vector<std::string> const&
+{
+    return blind_includes_;
 }
 
 extern std::array<std::pair<opcode, std::string_view>, opcode_count> const opcode_list
